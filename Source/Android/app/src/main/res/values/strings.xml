@@ -155,6 +155,8 @@
 
     <!-- Interface Preference Fragment -->
     <string name="interface_submenu">Interface</string>
+    <string name="controller_skin">Touch Controller Style</string>
+    <string name="controller_skin_description">Choose the appearance of the on-screen controls. Wii is the default; PlayStation and Xbox layouts are being introduced.</string>
     <string name="emulation_screen_orientation">Screen Orientation During Emulation</string>
     <string name="expand_to_cutout_area">Expand to Cutout Area</string>
     <string name="expand_to_cutout_area_description">Expands the display area to include the cutout (or notch) area.</string>

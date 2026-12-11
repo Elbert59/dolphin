@@ -51,6 +51,7 @@ enum class IntSetting(
     // Defaults to Wii Remote 1
     MAIN_CONTROL_SCALE(Settings.FILE_DOLPHIN, Settings.SECTION_INI_ANDROID, "ControlScale", 50),
     MAIN_CONTROL_OPACITY(Settings.FILE_DOLPHIN, Settings.SECTION_INI_ANDROID, "ControlOpacity", 65),
+    MAIN_CONTROLLER_SKIN(Settings.FILE_DOLPHIN, Settings.SECTION_INI_ANDROID, "ControllerSkin", 0),
     MAIN_EMULATION_ORIENTATION(
         Settings.FILE_DOLPHIN,
         Settings.SECTION_INI_ANDROID,

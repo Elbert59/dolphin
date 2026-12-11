@@ -455,6 +455,16 @@ class SettingsFragmentPresenter(
     }
 
     private fun addInterfaceSettings(sl: ArrayList<SettingsItem>) {
+        sl.add(
+            SingleChoiceSetting(
+                context,
+                IntSetting.MAIN_CONTROLLER_SKIN,
+                R.string.controller_skin,
+                R.string.controller_skin_description,
+                R.array.controllerSkinEntries,
+                R.array.controllerSkinValues
+            )
+        )
         // Hide the orientation setting if the device only supports one orientation. Old devices which
         // support both portrait and landscape may report support for neither, so we use ==, not &&.
         val packageManager = context.packageManager

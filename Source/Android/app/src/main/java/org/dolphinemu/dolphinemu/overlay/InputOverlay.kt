@@ -192,78 +192,72 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) : SurfaceView(contex
         }
 
         for (dpad in overlayDpads) {
-            // Determine the button state to apply based on the MotionEvent action flag.
-            when (event.action and MotionEvent.ACTION_MASK) {
+            when (action) {
                 MotionEvent.ACTION_DOWN,
                 MotionEvent.ACTION_POINTER_DOWN -> {
-                    // If a pointer enters the bounds of a button, press that button.
-                    if (dpad.bounds
-                            .contains(
-                                event.getX(pointerIndex).toInt(),
-                                event.getY(pointerIndex).toInt()
-                            )
+                    // Claim only the pointer that initially touched this D-pad.
+                    if (dpad.bounds.contains(
+                            event.getX(pointerIndex).toInt(),
+                            event.getY(pointerIndex).toInt()
+                        )
                     ) {
                         dpad.trackId = event.getPointerId(pointerIndex)
                         pressed = true
                     }
                 }
             }
-            when (event.action and MotionEvent.ACTION_MASK) {
-                MotionEvent.ACTION_DOWN,
-                MotionEvent.ACTION_POINTER_DOWN,
-                MotionEvent.ACTION_MOVE -> {
-                    if (dpad.trackId == event.getPointerId(pointerIndex)) {
-                        val dpadPressed = booleanArrayOf(false, false, false, false)
 
-                        if (dpad.bounds.top + dpad.height / 3 > event.getY(pointerIndex).toInt())
-                            dpadPressed[0] = true
-                        if (dpad.bounds.bottom - dpad.height / 3 < event.getY(pointerIndex).toInt())
-                            dpadPressed[1] = true
-                        if (dpad.bounds.left + dpad.width / 3 > event.getX(pointerIndex).toInt())
-                            dpadPressed[2] = true
-                        if (dpad.bounds.right - dpad.width / 3 < event.getX(pointerIndex).toInt())
-                            dpadPressed[3] = true
+            if (action == MotionEvent.ACTION_DOWN ||
+                action == MotionEvent.ACTION_POINTER_DOWN ||
+                action == MotionEvent.ACTION_MOVE
+            ) {
+                // Resolve the D-pad's own pointer ID. Index 0 is not stable when
+                // multiple fingers are interacting with independent controls.
+                val trackedPointerIndex = event.findPointerIndex(dpad.trackId)
+                if (trackedPointerIndex >= 0) {
+                    val touchX = event.getX(trackedPointerIndex).toInt()
+                    val touchY = event.getY(trackedPointerIndex).toInt()
+                    val dpadPressed = booleanArrayOf(false, false, false, false)
 
-                        // Release the buttons first, then press
-                        for (i in dpadPressed.indices) {
-                            if (!dpadPressed[i]) {
-                                InputOverrider.setControlState(
-                                    controllerIndex,
-                                    dpad.getControl(i),
-                                    0.0
-                                )
-                            } else {
-                                InputOverrider.setControlState(
-                                    controllerIndex,
-                                    dpad.getControl(i),
-                                    1.0
-                                )
-                            }
-                        }
-                        setDpadState(
-                            dpad,
-                            dpadPressed[0],
-                            dpadPressed[1],
-                            dpadPressed[2],
-                            dpadPressed[3]
+                    if (dpad.bounds.top + dpad.height / 3 > touchY)
+                        dpadPressed[0] = true
+                    if (dpad.bounds.bottom - dpad.height / 3 < touchY)
+                        dpadPressed[1] = true
+                    if (dpad.bounds.left + dpad.width / 3 > touchX)
+                        dpadPressed[2] = true
+                    if (dpad.bounds.right - dpad.width / 3 < touchX)
+                        dpadPressed[3] = true
+
+                    for (i in dpadPressed.indices) {
+                        InputOverrider.setControlState(
+                            controllerIndex,
+                            dpad.getControl(i),
+                            if (dpadPressed[i]) 1.0 else 0.0
                         )
                     }
+                    setDpadState(
+                        dpad,
+                        dpadPressed[0],
+                        dpadPressed[1],
+                        dpadPressed[2],
+                        dpadPressed[3]
+                    )
                 }
+            }
 
-                MotionEvent.ACTION_UP,
-                MotionEvent.ACTION_POINTER_UP -> {
-                    // If a pointer ends, release the buttons.
-                    if (dpad.trackId == event.getPointerId(pointerIndex)) {
-                        for (i in 0 until 4) {
-                            dpad.setState(InputOverlayDrawableDpad.STATE_DEFAULT)
-                            InputOverrider.setControlState(
-                                controllerIndex,
-                                dpad.getControl(i),
-                                0.0
-                            )
-                        }
-                        dpad.trackId = -1
+            if (action == MotionEvent.ACTION_UP ||
+                action == MotionEvent.ACTION_POINTER_UP
+            ) {
+                if (dpad.trackId == event.getPointerId(pointerIndex)) {
+                    for (i in 0 until 4) {
+                        dpad.setState(InputOverlayDrawableDpad.STATE_DEFAULT)
+                        InputOverrider.setControlState(
+                            controllerIndex,
+                            dpad.getControl(i),
+                            0.0
+                        )
                     }
+                    dpad.trackId = -1
                 }
             }
         }

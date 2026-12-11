@@ -2,6 +2,17 @@
 
 <!-- All lists for ListPreference keys/values are placed here -->
 <resources>
+    <string-array name="controllerSkinEntries">
+        <item>Wii</item>
+        <item>PlayStation</item>
+        <item>Xbox</item>
+    </string-array>
+    <integer-array name="controllerSkinValues">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </integer-array>
+
     <string-array name="regionEntries">
         <item>NTSC-J</item>
         <item>NTSC-U</item>

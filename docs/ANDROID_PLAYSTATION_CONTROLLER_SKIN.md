@@ -1,59 +1,91 @@
-# Android PlayStation Modern Controller Skin
+# Android Controller Skin System
 
-Status: implementation branch created; first milestone is input-path isolation and layout integration.
+Status: implementation branch active; architecture and input-path audit in progress.
 
-## Target
+## Goal
 
-Add an optional PlayStation-style modern touch layout for emulated Wii Remote + Nunchuk. Keep the existing Wii, Nunchuk, Classic Controller, and GameCube overlays available. Do not change emulation-core behavior or native control IDs.
+Add a user-selectable Android touch-control appearance:
+- Wii: retain the original Dolphin overlay and behavior.
+- PlayStation: modern layout using triangle, circle, cross, and square labels.
+- Xbox: modern layout using A, B, X, and Y labels.
 
-## Confirmed runtime configuration
+The selected skin changes presentation and touch layout only. It must not silently change the emulated device type or native control IDs. A Wii game configured for Emulated Wii Remote + Nunchuk continues to receive Wii Remote + Nunchuk inputs regardless of whether the user chooses Wii, PlayStation, or Xbox artwork.
 
-The target device configuration was checked in Dolphin:
+## Confirmed target-game setup
+
+The user verified in Dolphin:
 - Wii Remote 1: Emulated Wii Remote
 - Extension: Nunchuk
 - Attach MotionPlus: enabled
 
-## Existing Android implementation
+## Existing Android input architecture
 
-- `InputOverlay.kt` owns drawing, overlay construction, touch dispatch, and controller registration.
-- `InputOverlayDrawableJoystick.kt` already tracks a pointer ID and writes normalized X/Y values to a pair of control IDs.
-- `InputOverlayPointer.kt` converts touchscreen coordinates to Wii IR axes.
-- Nunchuk controls are already registered by `addNunchukOverlayControls`; the Nunchuk stick uses `NUNCHUK_STICK_X/Y`.
-- The selected overlay type is derived from the emulated Wii Remote attachment in `configuredControllerType`.
+- `InputOverlay.kt` owns overlay construction, drawing, touch dispatch, and emulated controller registration.
+- Existing layout paths cover GameCube, Wii Remote, Wii Remote + Nunchuk, and Wii Classic.
+- `InputOverlayDrawableButton.kt`, `InputOverlayDrawableDpad.kt`, and `InputOverlayDrawableJoystick.kt` provide reusable touch controls.
+- `InputOverlayDrawableJoystick.kt` tracks a pointer ID and writes normalized X/Y values to configured control IDs.
+- `InputOverlayPointer.kt` converts touchscreen input into Wii IR axes.
+- The Nunchuk stick already maps to `NUNCHUK_STICK_X/Y`.
+- Existing control opacity is a global Dolphin setting; new per-skin opacity must not change the legacy Wii/GC appearance.
 
-## Audit findings to address before visual rollout
+## Input-path audit findings
 
-1. D-pad movement currently derives its pointer index from the event action index (or index 0 for move events). It should resolve the D-pad's own tracked pointer ID during move events.
-2. IR pointer handling is coupled to the per-event `pressed` flag in `InputOverlay.onTouch`. This needs explicit ownership rules so a button press does not steal or reset an already-active aim pointer.
-3. The existing joystick drawable writes arbitrary configured control axes. The right-stick-to-IR behavior needs a dedicated, tested mapping path; it must not be wired to unrelated Nunchuk or Classic Controller axes.
-4. The current opacity setting is global. The new skin should have a separate opacity preference/default rather than changing the existing Wii/GC overlay appearance.
+1. The D-pad must consistently resolve its own active pointer ID during move events. Pointer indices can change when another finger is added or lifted.
+2. IR pointer handling must not be gated by whether an unrelated button or joystick was pressed during the same event. Aim ownership needs explicit pointer tracking.
+3. Right-stick-to-IR is not a native right-stick control for Wii Remote + Nunchuk. It requires a dedicated conversion path into Wii IR coordinates and must coexist predictably with touch aim.
+4. Button, D-pad, and joystick dispatch must not let one pointer claim another control's touch.
+5. Controller skin selection must be independent from the emulated extension. Wii, PlayStation, and Xbox are visual profiles, not different emulated hardware types.
 
-## Planned PlayStation layout
+## Proposed architecture
 
-- Left stick: Nunchuk stick X/Y.
-- Right stick: Wii Remote IR X/Y (dedicated IR-stick input path).
-- Touch aim: remains available as an alternative to right-stick aim.
-- Face buttons, D-pad, shoulder buttons, Options, and Share: map only after checking Resident Evil 4 Wii's actual input profile and confirming the relevant Wii Remote actions.
-- PlayStation symbols are presentation only; the emulated controller remains Wii Remote + Nunchuk.
+### 1. Skin preference
+Introduce a persistent Android preference with three stable values: `wii`, `playstation`, and `xbox`. Default to `wii` so existing users retain the current interface. Keep the preference separate from the emulated controller/extension selection.
 
-## Compatibility and safety constraints
+### 2. Shared semantic layout
+Define semantic touch actions (face south/east/west/north, shoulders, triggers, menu, view/share, d-pad, left stick, right stick, and aim). Skin profiles provide labels/artwork and layout geometry; the active emulated controller profile resolves semantic actions to valid Wii/GC controls. Do not hard-code a PlayStation/Xbox label as a different native action.
 
-- Keep changes within Android overlay/UI code and Android resources.
-- Preserve existing layouts and physical controller mappings.
-- Preserve portrait and landscape layouts.
-- Support simultaneous pointer IDs for independent controls.
-- Do not change native core code or existing control ID definitions.
-- Retain GPL-2.0-or-later headers and compatible asset licensing.
-- Do not claim build/device validation until CI and on-device tests have actually run.
+### 3. Game-aware mapping
+For Wii Remote + Nunchuk, map only actions verified against the game's actual Wii input profile. Initial known axes:
+- Left stick -> Nunchuk X/Y.
+- Aim touch -> Wii Remote IR X/Y.
+- Optional right stick -> a dedicated IR conversion path, subject to testing.
+
+Face/shoulder/menu mappings remain pending game-profile verification. MotionPlus and motion/shake actions must not be guessed.
+
+### 4. Independent preferences
+Keep skin choice, skin-specific opacity, scale, and layout positions independent from the existing global Wii/GC preferences. Preserve existing settings as the default Wii profile.
+
+### 5. Multitouch ownership
+Track active pointer IDs per control. Define clear ownership and release behavior for buttons, D-pad, left/right sticks, and touch aim. Test simultaneous interactions before enabling the new skins by default.
+
+## Compatibility constraints
+
+- Android UI/resources only; no native emulation-core changes without a separately justified and validated need.
+- Preserve the original Wii, Nunchuk, Classic Controller, and GameCube layouts.
+- Preserve physical controller mappings.
+- Support portrait and landscape.
+- Keep GPL-2.0-or-later headers and verify licenses for any added artwork.
+- No build or device-test claim until the relevant CI/device test actually runs.
+
+## Milestones
+
+1. Complete input dispatch and preference/settings audit.
+2. Implement the skin preference with Wii as the backwards-compatible default.
+3. Build a shared semantic control model and keep existing Wii artwork/behavior intact.
+4. Add PlayStation and Xbox modern presentation profiles.
+5. Implement independent multitouch aim and optional right-stick-to-IR.
+6. Add layout/opacity customization without changing legacy settings.
+7. Run Android CI and test all three skins, both orientations, simultaneous touches, and the Resident Evil 4 Wii profile on-device.
 
 ## Validation checklist
 
-- [ ] Existing Wii Remote + Nunchuk overlay unchanged when new skin is not selected.
+- [ ] Wii remains the default and behaves exactly as before.
+- [ ] PlayStation and Xbox change only the visual profile and approved semantic mapping.
+- [ ] Resident Evil 4 Wii inputs are mapped from verified game behavior.
 - [ ] Left stick sends Nunchuk X/Y.
-- [ ] Right stick sends normalized IR X/Y.
-- [ ] Touch aim and right-stick aim do not fight each other.
-- [ ] Buttons, D-pad, and both sticks work with simultaneous fingers.
+- [ ] Touch aim and right-stick aim have deterministic ownership.
+- [ ] Buttons, D-pad, and sticks work simultaneously.
 - [ ] Portrait and landscape layouts render and remain editable.
 - [ ] Existing Wii/GC overlays and physical controllers remain functional.
-- [ ] Android CI builds and produces a signed/aligned debug APK.
-- [ ] On-device Resident Evil 4 Wii test confirms controls and stability.
+- [ ] Android CI succeeds.
+- [ ] On-device tests confirm control behavior and stability.
